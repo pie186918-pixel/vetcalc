@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Calcolatore CRI clinica</title>
+<title>Calcolatore dosi clinica</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -60,6 +60,12 @@ th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);verti
 th{font-size:13px;color:var(--mut);font-weight:500}
 td.n,th.n{text-align:right;white-space:nowrap}
 td.ml{font-weight:600;font-size:18px}
+.ac{position:relative}
+.sug{position:absolute;left:0;right:0;top:100%;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:8px;margin:4px 0 0;padding:4px;list-style:none;max-height:330px;overflow:auto;box-shadow:0 10px 28px rgba(0,0,0,.18)}
+.sug li{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:6px;cursor:pointer;color:var(--ink);font-size:16px}
+.sug li[aria-selected=true]{background:var(--bg);box-shadow:inset 3px 0 var(--acc)}
+.sug .k{color:var(--mut);font-size:13px;white-space:nowrap}
+.sug li.hd{cursor:default;color:var(--mut);font-size:13px;padding:6px 12px}
 .sheet{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
 .sh{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-bottom:12px}
 .sh label{flex:1 1 200px}
@@ -76,7 +82,7 @@ td.ml{font-weight:600;font-size:18px}
 <body>
 <header class="band top">
   <div class="hd">
-    <h1>Calcolatore CRI</h1>
+    <h1>Calcolatore dosi</h1>
     <p class="wl">Dosi e concentrazioni predefinite sono valori indicativi di letteratura: vanno verificati dal veterinario responsabile prima dell'uso clinico.</p>
   </div>
   <div class="pt">
@@ -84,10 +90,20 @@ td.ml{font-weight:600;font-size:18px}
     <div><div class="cap" style="margin-bottom:6px;font-weight:500">Specie</div>
       <div class="seg" id="sp" role="group" aria-label="Specie"><button type="button" data-v="cane">Cane</button><button type="button" data-v="gatto">Gatto</button></div></div>
   </div>
-  <nav class="tabs" id="tabs"><a href="#cri">Infusione continua</a><a href="#fluidi">Fluidoterapia</a><a href="#emergenza">Scheda emergenza</a><a href="#farmaci">Concentrazioni</a></nav>
+  <nav class="tabs" id="tabs"><a href="#dosi">Dosi singole</a><a href="#cri">Infusione continua</a><a href="#fluidi">Fluidoterapia</a><a href="#emergenza">Scheda emergenza</a><a href="#farmaci">Concentrazioni</a></nav>
 </header>
 <main>
-<section id="p-cri" class="panel band">
+<section id="p-dosi" class="panel band" hidden>
+  <div class="grid">
+    <form class="inp" onsubmit="return false">
+      <div class="ac"><label>Cerca farmaco<input id="sq" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sl" autocomplete="off" spellcheck="false" placeholder="Es. propofol, metadone, cerenia"></label>
+      <ul id="sl" class="sug" role="listbox" hidden></ul></div>
+      <div id="sform"></div>
+    </form>
+    <div class="out" id="o-sd" aria-live="polite"></div>
+  </div>
+</section>
+<section id="p-cri" class="panel band" hidden>
   <div class="grid">
     <form class="inp" onsubmit="return false">
       <label>Cerca farmaco<input id="q" type="search" placeholder="Es. keta, noradrenalina, insulina" autocomplete="off" spellcheck="false"></label>
@@ -179,7 +195,7 @@ $('drug').innerHTML=DRUGS.map(d=>`<option value="${d.id}">${d.n}</option>`).join
 
 function setDrug(id,keepDose){S.drug=id;const d=drug(id),r=rng(d);$('drug').value=id;$('du').textContent=d.du;if(!keepDose||S.dose==null)S.dose=r?r[2]:null;$('dose').value=S.dose??''}
 
-function scale(d,r,x){const el=$('scale');if(!r||!isFinite(x)){el.innerHTML='';return}
+function scale(d,r,x,el=$('scale')){if(!r||!isFinite(x)){el.innerHTML='';return}
  const hi=r[1]*1.5,p=v=>Math.min(100,Math.max(0,v/hi*100));
  el.innerHTML=`<div class="tr"></div><div class="ok" style="left:${p(r[0])}%;width:${p(r[1])-p(r[0])}%"></div><div class="pn" style="left:${p(x)}%"></div><span class="lb" style="left:${Math.max(6,p(r[0]))}%">${fmt(r[0])}</span><span class="lb" style="left:${Math.min(94,p(r[1]))}%">${fmt(r[1])}</span>`}
 
@@ -250,7 +266,7 @@ function em(){
 }
 
 function fa(){
- const all=[...DRUGS.map(d=>({k:d.id,n:d.n+' (CRI)',c:d.c,cu:d.cu})),...EM.filter((e,i,a)=>a.findIndex(z=>z.k===e.k)===i).map(e=>({k:e.k,n:e.n.replace(/,.*$/,'')+' (emergenza)',c:e.c,cu:e.cu}))];
+ const all=[...SD.filter(d=>!d.rule).map(d=>({k:'sd-'+d.id,n:d.n+' (dose singola)',c:d.c,cu:'mg'})),...DRUGS.map(d=>({k:d.id,n:d.n+' (CRI)',c:d.c,cu:d.cu})),...EM.filter((e,i,a)=>a.findIndex(z=>z.k===e.k)===i).map(e=>({k:e.k,n:e.n.replace(/,.*$/,'')+' (emergenza)',c:e.c,cu:e.cu}))];
  $('o-fa').innerHTML=`<table><thead><tr><th>Farmaco</th><th class="n">Predefinita</th><th>In clinica</th></tr></thead><tbody>${all.map(a=>`<tr><td>${a.n}</td><td class="n">${fmt(a.c)} ${a.cu}/ml</td><td><input class="cin" type="number" step="any" inputmode="decimal" data-k="${a.k}" value="${C[a.k]??a.c}"> <span class="cap">${a.cu}/ml</span></td></tr>`).join('')}</tbody></table>`;
 }
 
@@ -278,12 +294,12 @@ async function stampa(w,st){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pr]');if(b)stampa(b.dataset.pr,b.parentNode.querySelector('.st'))});
 function setMode(m){S.mode=m;seg($('mode'),m,setMode);cri()}
-function setSp(v){S.sp=v;seg($('sp'),v,setSp);setDrug(S.drug,false);all()}
-function all(){cri();fl();em()}
-function route(){const t=(location.hash||'#cri').slice(1),ok=['cri','fluidi','emergenza','farmaci'].includes(t)?t:'cri';
+function setSp(v){S.sp=v;seg($('sp'),v,setSp);setDrug(S.drug,false);sdForm();all()}
+function all(){cri();fl();em();sdOut()}
+function route(){const t=(location.hash||'#dosi').slice(1),ok=['dosi','cri','fluidi','emergenza','farmaci'].includes(t)?t:'dosi';
  for(const p of document.querySelectorAll('.panel'))p.hidden=p.id!=='p-'+ok;
  for(const a of $('tabs').children)a.classList.toggle('on',a.getAttribute('href')==='#'+ok);
- if(ok==='farmaci')fa();else all()}
+ if(ok==='farmaci')fa();else{if(ok==='dosi')sdForm();all()}}
 
 $('kg').value=S.kg;
 $('kg').oninput=()=>{S.kg=num($('kg').value);all()};
@@ -292,12 +308,101 @@ for(const id of ['dose','sv','sr','bv','bf','bs'])$(id).oninput=cri;
 for(const id of ['pct','hrs','loss','fs'])$(id).oninput=fl;
 $('o-fa').oninput=e=>{const i=e.target.closest('input');if(!i)return;const v=num(i.value);if(v>0)C[i.dataset.k]=v;save()};
 $('rs').onclick=()=>{C={};save();fa()};
+const SD=[
+ {id:'propo',g:'Anestesia',n:'Propofol',a:'propovet lipuro',c:10,u:'mg/kg',dog:[1,6,3],ct:[2,6,4],via:'IV lento, a effetto',fr:'induzione',note:'Dose bassa del range se premedicato. Iniettare a effetto in 30–60 s.'},
+ {id:'alfax',g:'Anestesia',n:'Alfaxalone',a:'alfaxan',c:10,u:'mg/kg',dog:[1,3,2],ct:[2,5,3],via:'IV lento, a effetto',fr:'induzione',note:'Dose bassa del range se premedicato.'},
+ {id:'keta',g:'Anestesia',n:'Ketamina',a:'ketavet nimatek ketamine',c:100,u:'mg/kg',dog:[2,5,3],ct:[2,5,3],via:'IV, con benzodiazepina',fr:'induzione'},
+ {id:'mida',g:'Anestesia',n:'Midazolam',a:'benzodiazepina',c:5,u:'mg/kg',dog:[0.1,0.3,0.2],ct:[0.1,0.3,0.2],via:'IV / IM'},
+ {id:'diaz',g:'Anestesia',n:'Diazepam',a:'valium benzodiazepina convulsioni',c:5,u:'mg/kg',dog:[0.2,0.5,0.3],ct:[0.2,0.5,0.3],via:'IV (non IM)',note:'Convulsioni: 0,5–1 mg/kg IV o rettale.'},
+ {id:'dexm',g:'Sedazione',n:'Dexmedetomidina',a:'dexdomitor dexmedetomidine alfa2',c:0.5,u:'µg/kg',dog:[1,10,3],ct:[5,20,10],via:'IM / IV',note:'Antagonista: atipamezolo.'},
+ {id:'medet',g:'Sedazione',n:'Medetomidina',a:'domitor medetomidine alfa2',c:1,u:'µg/kg',dog:[5,20,10],ct:[10,40,20],via:'IM / IV',note:'Antagonista: atipamezolo.'},
+ {id:'atip',g:'Sedazione',n:'Atipamezolo',a:'antisedan revertor',c:5,rule:['Stesso volume (ml) di Dexdomitor 0,5 mg/ml o Domitor 1 mg/ml somministrato','Metà del volume (ml) di Dexdomitor 0,5 mg/ml o Domitor 1 mg/ml somministrato'],via:'IM'},
+ {id:'acep',g:'Sedazione',n:'Acepromazina',a:'prequillan calmivet ace',c:5,u:'mg/kg',dog:[0.01,0.05,0.02],ct:[0.02,0.05,0.03],via:'IM / IV',note:'Verifica la concentrazione del prodotto in uso. Evitare in ipovolemia.'},
+ {id:'metad',g:'Oppioidi',n:'Metadone',a:'comfortan semfortan methadone',c:10,u:'mg/kg',dog:[0.2,0.5,0.3],ct:[0.2,0.3,0.2],via:'IM / IV',fr:'circa ogni 4 h'},
+ {id:'bupre',g:'Oppioidi',n:'Buprenorfina',a:'buprenodale vetergesic',c:0.3,u:'mg/kg',dog:[0.01,0.02,0.02],ct:[0.01,0.02,0.02],via:'IV / IM (gatto anche transmucosale)',fr:'ogni 6–8 h'},
+ {id:'simba',g:'Oppioidi',n:'Buprenorfina 1,8 mg/ml (gatto)',a:'simbadol',c:1.8,u:'mg/kg',dog:null,ct:[0.24,0.24,0.24],via:'SC',fr:'ogni 24 h, max 3 giorni',note:'Formulazione registrata solo per il gatto.'},
+ {id:'buto',g:'Oppioidi',n:'Butorfanolo',a:'torbugesic dolorex butorphanol',c:10,u:'mg/kg',dog:[0.2,0.4,0.3],ct:[0.2,0.4,0.3],via:'IM / IV',fr:'analgesia breve (1–2 h)'},
+ {id:'fent',g:'Oppioidi',n:'Fentanyl (bolo)',a:'fentanest',c:0.05,u:'µg/kg',dog:[2,5,3],ct:[1,3,2],via:'IV lento'},
+ {id:'morf',g:'Oppioidi',n:'Morfina',a:'morphine',c:10,u:'mg/kg',dog:[0.2,0.5,0.3],ct:[0.1,0.2,0.1],via:'IM (IV solo lento: rilascio di istamina)',fr:'circa ogni 4 h'},
+ {id:'nalox',g:'Antagonisti',n:'Naloxone',a:'narcan',c:0.4,u:'mg/kg',dog:[0.01,0.04,0.02],ct:[0.01,0.04,0.02],via:'IV / IM',note:'Durata breve: può servire ripetere.'},
+ {id:'flum',g:'Antagonisti',n:'Flumazenil',a:'anexate',c:0.1,u:'mg/kg',dog:[0.01,0.01,0.01],ct:[0.01,0.01,0.01],via:'IV'},
+ {id:'melox',g:'Antinfiammatori',n:'Meloxicam',a:'metacam loxicom fans',c:5,u:'mg/kg',dog:[0.2,0.2,0.2],ct:[0.2,0.3,0.3],via:'SC / IV',fr:'dose singola, poi orale',note:'Non con cortisonici o altri FANS. Attenzione a ipotensione e funzione renale.'},
+ {id:'robe',g:'Antinfiammatori',n:'Robenacoxib',a:'onsior fans',c:20,u:'mg/kg',dog:[2,2,2],ct:[2,2,2],via:'SC',fr:'una volta al giorno',note:'Non con cortisonici o altri FANS.'},
+ {id:'carpr',g:'Antinfiammatori',n:'Carprofene',a:'rimadyl carprodyl fans',c:50,u:'mg/kg',dog:[4,4,4],ct:null,via:'SC / IV',fr:'dose singola',note:'Nel gatto preferire meloxicam o robenacoxib.'},
+ {id:'dexa',g:'Antinfiammatori',n:'Desametasone',a:'dexadreson cortisone dexamethasone',c:2,u:'mg/kg',dog:[0.1,0.2,0.1],ct:[0.1,0.2,0.1],via:'IV / IM / SC',note:'Dose antinfiammatoria. Non associare a FANS.'},
+ {id:'maro',g:'Gastroenterico',n:'Maropitant',a:'cerenia antiemetico',c:10,u:'mg/kg',dog:[1,1,1],ct:[1,1,1],via:'SC / IV lento',fr:'ogni 24 h'},
+ {id:'onda',g:'Gastroenterico',n:'Ondansetron',a:'zofran antiemetico',c:2,u:'mg/kg',dog:[0.5,1,0.5],ct:[0.5,1,0.5],via:'IV lento',fr:'ogni 8–12 h'},
+ {id:'metoc',g:'Gastroenterico',n:'Metoclopramide',a:'plasil antiemetico',c:5,u:'mg/kg',dog:[0.2,0.5,0.3],ct:[0.2,0.5,0.3],via:'IV / SC',fr:'ogni 8 h'},
+ {id:'panto',g:'Gastroenterico',n:'Pantoprazolo',a:'pantorc gastroprotettore',c:4,u:'mg/kg',dog:[1,1,1],ct:[1,1,1],via:'IV lento',fr:'ogni 12 h',note:'Flacone da 40 mg ricostituito in 10 ml.'},
+ {id:'apo',g:'Gastroenterico',n:'Apomorfina',a:'apovomin emetico vomito',c:3,u:'mg/kg',dog:[0.1,0.1,0.1],ct:null,via:'SC',note:'Nel gatto non efficace: si usa la dexmedetomidina.'},
+ {id:'cefaz',g:'Antibiotici',n:'Cefazolina',a:'cefamezin profilassi',c:100,u:'mg/kg',dog:[22,22,22],ct:[22,22,22],via:'IV',fr:'profilassi: ripetere ogni 90 min in chirurgia',note:'Flacone da 1 g ricostituito in 10 ml.'},
+ {id:'ampi',g:'Antibiotici',n:'Ampicillina',a:'amplital',c:100,u:'mg/kg',dog:[20,30,22],ct:[20,30,22],via:'IV',fr:'ogni 8 h',note:'Flacone da 1 g ricostituito in 10 ml.'},
+ {id:'amcl',g:'Antibiotici',n:'Amoxicillina/clavulanico',a:'synulox clavaseptin augmentin',c:175,u:'mg/kg',dog:[8.75,8.75,8.75],ct:[8.75,8.75,8.75],via:'SC / IM',fr:'ogni 24 h',note:'Dose e concentrazione del prodotto combinato (140 + 35 mg/ml).'},
+ {id:'enro',g:'Antibiotici',n:'Enrofloxacina',a:'baytril fluorochinolone',c:50,u:'mg/kg',dog:[5,10,5],ct:[5,5,5],via:'SC / IV lento diluita',fr:'ogni 24 h',note:'Gatto: non superare 5 mg/kg al giorno (tossicità retinica).'},
+ {id:'marbo',g:'Antibiotici',n:'Marbofloxacina',a:'marbocyl fluorochinolone',c:10,u:'mg/kg',dog:[2,2,2],ct:[2,2,2],via:'SC / IV',fr:'ogni 24 h'},
+ {id:'metro',g:'Antibiotici',n:'Metronidazolo',a:'flagyl',c:5,u:'mg/kg',dog:[10,15,10],ct:[10,15,10],via:'IV lento in 20–30 min',fr:'ogni 12 h'},
+ {id:'conv',g:'Antibiotici',n:'Cefovecina',a:'convenia',c:80,u:'mg/kg',dog:[8,8,8],ct:[8,8,8],via:'SC',fr:'una dose copre 14 giorni',note:'Antibiotico di importanza critica: uso prudente.'},
+ {id:'atro',g:'Emergenza',n:'Atropina',a:'anticolinergico bradicardia',c:0.5,u:'mg/kg',dog:[0.02,0.04,0.02],ct:[0.02,0.04,0.02],via:'IV / IM / SC'},
+ {id:'glico',g:'Emergenza',n:'Glicopirrolato',a:'robinul anticolinergico bradicardia',c:0.2,u:'mg/kg',dog:[0.005,0.01,0.01],ct:[0.005,0.01,0.01],via:'IV / IM'},
+ {id:'adran',g:'Emergenza',n:'Adrenalina (anafilassi)',a:'epinefrina epinephrine',c:1,u:'mg/kg',dog:[0.01,0.01,0.01],ct:[0.01,0.01,0.01],via:'IM',note:"Per l'arresto cardiaco usa la Scheda emergenza."},
+ {id:'furo',g:'Emergenza',n:'Furosemide',a:'dimazon lasix diuretico',c:50,u:'mg/kg',dog:[1,4,2],ct:[1,2,1],via:'IV / IM',note:'Edema polmonare: si può ripetere ogni 1–2 h.'},
+ {id:'leve',g:'Emergenza',n:'Levetiracetam',a:'keppra convulsioni',c:100,u:'mg/kg',dog:[30,60,60],ct:[30,60,60],via:'IV lento',note:'Stato epilettico.'},
+ {id:'trax',g:'Emergenza',n:'Acido tranexamico',a:'tranex ugurol emorragia',c:100,u:'mg/kg',dog:[10,15,10],ct:[10,15,10],via:'IV lento',fr:'ogni 6–8 h'},
+ {id:'calc',g:'Emergenza',n:'Calcio gluconato 10%',a:'ipocalcemia eclampsia',c:100,u:'mg/kg',dog:[50,150,50],ct:[50,150,50],via:'IV lento in 10–20 min',note:'Monitorare ECG durante la somministrazione.'},
+ {id:'gluc',g:'Emergenza',n:'Glucosio 50%',a:'destrosio ipoglicemia',c:500,u:'mg/kg',dog:[250,500,250],ct:[250,500,250],via:'IV diluito 1:2–1:4'},
+ {id:'vitk',g:'Emergenza',n:'Vitamina K1',a:'konakion fitomenadione rodenticidi',c:10,u:'mg/kg',dog:[2.5,5,5],ct:[2.5,5,5],via:'SC',fr:'ogni 12 h',note:'Non IV (rischio anafilassi).'}
+];
+const sdD=id=>SD.find(d=>d.id===id)||SD[0];
+let SDsel=sdD(S.sd).id,act=0,cur=[];
+function lev(a,b){const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,j)=>j),pp=null;
+ for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++){let v=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(pp&&i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])v=Math.min(v,pp[j-2]+1);c[j]=v}pp=p;p=c}return p[n]}
+function score(q,d){const full=nz(d.n+' '+(d.a||''));if(full.startsWith(q))return 0;
+ const ws=full.split(/[^a-z0-9]+/).filter(Boolean);let b=99;
+ for(const w of ws){if(w.startsWith(q))b=Math.min(b,1);else if(w.includes(q))b=Math.min(b,2);
+  const tol=q.length<=3?0:q.length<=5?1:2;const L=Math.min(lev(q,w.slice(0,q.length)),lev(q,w));if(L<=tol)b=Math.min(b,2+L)}
+ if(b===99&&full.includes(q))b=2;return b}
+function sugg(){const q=nz($('sq').value.trim()),ul=$('sl');
+ const L=q?SD.map(d=>({d,s:score(q,d)})).filter(o=>o.s<99).sort((a,b)=>a.s-b.s||a.d.n.localeCompare(b.d.n)):SD.map(d=>({d,s:0})).sort((a,b)=>a.d.g.localeCompare(b.d.g)||a.d.n.localeCompare(b.d.n));
+ cur=L.slice(0,q?8:99).map(o=>o.d);if(act>=cur.length)act=0;
+ ul.innerHTML=!cur.length?'<li class="hd">Nessun farmaco trovato</li>':(q&&L[0].s>=3?'<li class="hd">Forse cercavi:</li>':'')+cur.map((d,i)=>`<li role="option" id="so${i}" data-i="${i}" aria-selected="${i===act}"><span>${d.n}</span><span class="k">${d.g}</span></li>`).join('');
+ ul.hidden=false;$('sq').setAttribute('aria-expanded','true');
+ const a=$('so'+act);if(a)a.scrollIntoView({block:'nearest'})}
+function closeS(){$('sl').hidden=true;$('sq').setAttribute('aria-expanded','false')}
+function pick(d){SDsel=d.id;S.sd=d.id;closeS();sdForm();save();const z=$('sdz');if(z&&matchMedia('(pointer:fine)').matches)z.focus()}
+function sdForm(){const d=sdD(SDsel),r=d[S.sp==='cane'?'dog':'ct'];$('sq').value=d.n;
+ $('sform').innerHTML=d.rule?'':`<div class="row2"><label>Concentrazione (mg/ml)<input id="sc" type="number" step="any" inputmode="decimal" value="${C['sd-'+d.id]??d.c}"></label><label>Dose (${d.u})<input id="sdz" type="number" step="any" inputmode="decimal" value="${r?r[2]:''}"></label></div><div class="scale" id="sscale" aria-hidden="true"></div>`;
+ if(!d.rule){$('sc').oninput=()=>{const v=num($('sc').value);if(v>0){C['sd-'+d.id]=v;save()}sdOut()};$('sdz').oninput=sdOut}
+ sdOut()}
+function sdOut(){const d=sdD(SDsel),sp=S.sp,r=d[sp==='cane'?'dog':'ct'],o=$('o-sd'),kg=S.kg;
+ let h=`<p class="cap">${d.g} · ${sp==='cane'?'cane':'gatto'}</p>`;
+ if(d.rule){o.innerHTML=h+`<p class="big" style="font-size:clamp(24px,3vw,30px);white-space:normal">${d.rule[sp==='cane'?0:1]}</p><ul><li>${d.n} ${fmt(C['sd-'+d.id]??d.c)} mg/ml · via <b>${d.via}</b></li></ul>`;return}
+ const sc=$('sscale');
+ if(!r){sc.innerHTML='';o.innerHTML=h+`<p class="big">Non indicato</p><p class="alert">${d.note}</p>`;return}
+ const c=num($('sc').value),x=num($('sdz').value);scale(d,r,x,sc);
+ if(!(kg>0&&x>0&&c>0)){o.innerHTML=h+'<p class="big">–</p><p class="cap">Inserisci peso, concentrazione e dose</p>';return}
+ const f=d.u==='µg/kg'?0.001:1,mg=x*kg*f,ml=mg/c,w=[];
+ h+=`<p class="cap">${d.n} ${fmt(c)} mg/ml: aspira</p><p class="big">${fmt(ml)} <small>ml</small></p><ul>
+ <li><b>${mg<1?fmt(mg*1000)+' µg':fmt(mg)+' mg'}</b> totali</li>`;
+ if(r[0]!==r[1])h+=`<li>Range ${fmt(r[0])}–${fmt(r[1])} ${d.u}: <b>${fmt(r[0]*kg*f/c)}–${fmt(r[1]*kg*f/c)} ml</b></li>`;
+ h+=`<li>Via: <b>${d.via}</b>${d.fr?' · '+d.fr:''}</li></ul>`;
+ if(x<r[0]||x>r[1])w.push(`Dose fuori dal range indicativo (${fmt(r[0])}–${fmt(r[1])} ${d.u}).`);
+ if(ml<0.1)w.push('Volume molto piccolo: usa una siringa da insulina o diluisci il farmaco.');
+ h+=w.map(t=>`<p class="alert">${t}</p>`).join('');if(d.note)h+=`<p class="note">${d.note}</p>`;
+ h+=`<p class="fx">${fmt(x)} ${d.u} × ${fmt(kg)} kg${f<1?' ÷ 1000':''} = ${mg<1?fmt(mg*1000)+' µg':fmt(mg)+' mg'} ÷ ${fmt(c)} mg/ml = ${fmt(ml)} ml</p>`;
+ o.innerHTML=h}
+$('sq').oninput=()=>{act=0;sugg()};
+$('sq').onfocus=()=>{$('sq').select();sugg()};
+$('sq').onblur=()=>setTimeout(closeS,150);
+$('sq').onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if($('sl').hidden)sugg();act=(act+(e.key==='ArrowDown'?1:-1)+cur.length)%Math.max(cur.length,1);sugg()}
+ else if(e.key==='Enter'){e.preventDefault();if(cur[act])pick(cur[act])}else if(e.key==='Escape'){closeS();$('sq').value=sdD(SDsel).n}};
+$('sl').onmousedown=e=>{const li=e.target.closest('li[data-i]');if(li){e.preventDefault();pick(cur[+li.dataset.i])}};
+
 const t=new Date();$('dt').value=`${t.getDate()}/${t.getMonth()+1}/${t.getFullYear()}`;
 $('cp').onclick=async()=>{const lines=[`SCHEDA EMERGENZA – ${$('pz').value||'paziente'} – ${$('dt').value}`,`${S.sp}, ${fmt(S.kg)} kg`];
  for(const tr of $('o-em').querySelectorAll('tbody tr')){const c=[...tr.cells].map(x=>x.textContent.trim());lines.push(`${c[0]}: ${c[4]}${c[4].includes('J')?'':' ml'} (${c[2]}${c[1]?', '+c[1]:''}) – ${c[5]}`)}
  try{await navigator.clipboard.writeText(lines.join('\n'));$('st').textContent='Copiata.'}catch(e){$('st').textContent='Copia non consentita qui.'}};
 seg($('sp'),S.sp,setSp);seg($('mode'),S.mode,setMode);
-setDrug(S.drug,true);filt();
+setDrug(S.drug,true);filt();sdForm();
 addEventListener('hashchange',route);route();
 }
 </script>
